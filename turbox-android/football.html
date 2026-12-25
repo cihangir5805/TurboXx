@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GameBox Mini Futbol</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(135deg,#092b48,#087b9a);color:#fff;font-family:Segoe UI,Arial,sans-serif;display:grid;place-items:center;padding:16px}
+main{width:min(680px,100%);background:#102a40eF;border:1px solid #8dc9ec88;border-radius:14px;padding:20px;box-shadow:0 12px 40px #00101d99}
+h1{margin:0 0 8px}p{color:#dceefa;line-height:1.5}.stats{font-size:18px;margin:12px 0}
+canvas{width:100%;height:auto;display:block;border:2px solid #d7f5e6;border-radius:8px;touch-action:manipulation}
+button,a{display:inline-block;margin:12px 8px 0 0;padding:10px 15px;border:0;border-radius:7px;background:#147fc1;color:white;text-decoration:none;font-weight:600;cursor:pointer}
+small{color:#c7dbea}
+</style></head><body><main><h1>⚽ GameBox Mini Futbol</h1><p>Topa dokunarak kaleye şut çek. Beş şutta kaç gol atabileceksin?</p>
+<div class="stats">Gol: <b id="goals">0</b> / 5 şut</div><canvas id="field" width="600" height="340" aria-label="Mini futbol sahası"></canvas>
+<button id="again">Yeniden başlat</button><a href="index.html">GameBox ana sayfa</a><p><small>Bilgisayarda fareyle, telefonda dokunarak oynanır.</small></p></main>
+<script>
+const c=document.getElementById('field'),ctx=c.getContext('2d'),score=document.getElementById('goals');
+let goals=0,shots=0,keeper=300,active=true;
+function draw(message){ctx.clearRect(0,0,600,340);ctx.fillStyle='#167344';ctx.fillRect(0,0,600,340);ctx.strokeStyle='#effff4';ctx.lineWidth=3;ctx.strokeRect(18,18,564,304);ctx.strokeRect(190,18,220,85);ctx.strokeRect(240,18,120,50);ctx.beginPath();ctx.arc(300,180,62,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#f5f5f5';ctx.fillRect(210,18,180,10);ctx.fillStyle='#ffc94d';ctx.fillRect(keeper-36,65,72,18);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(300,285,12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='18px Segoe UI';ctx.fillText(message||'Kaleye dokunarak şut çek!',18,330)}
+function reset(){goals=0;shots=0;keeper=300;active=true;score.textContent=goals;draw()}
+c.addEventListener('pointerdown',e=>{if(!active)return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*340/r.height;if(y>110)return;shots++;const shot=Math.max(205,Math.min(395,x));if(Math.abs(shot-keeper)>43){goals++;score.textContent=goals}keeper=210+Math.random()*180;if(shots>=5){active=false;draw('Bitti! '+goals+' gol attin.')}else draw('Şut: '+shots+'/5')});
+document.getElementById('again').addEventListener('click',reset);draw();
+</script></main></body></html>
