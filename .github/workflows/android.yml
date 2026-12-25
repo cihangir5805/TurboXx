@@ -31,18 +31,34 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/turbox-release.p12
+          python3 - <<'PY'
+          import base64, os, re, sys
+          value = os.environ.get("ANDROID_KEYSTORE_BASE64", "").strip()
+          if not value:
+              sys.exit("ANDROID_KEYSTORE_BASE64 secret is empty.")
+          if value.startswith("data:") and "," in value:
+              value = value.split(",", 1)[1]
+          value = re.sub(r"\\s+", "", value).replace("-", "+").replace("_", "/")
+          value += "=" * ((4 - len(value) % 4) % 4)
+          try:
+              decoded = base64.b64decode(value, validate=True)
+          except Exception:
+              sys.exit("ANDROID_KEYSTORE_BASE64 is not valid Base64. Re-encode the original .p12 file and update this secret.")
+          if not decoded:
+              sys.exit("Decoded keystore is empty.")
+          with open("app/turbox-release.p12", "wb") as f:
+              f.write(decoded)
+          PY
           test -s app/turbox-release.p12
       - name: Build signed release APK
         env:
-          ANDROID_KEYSTORE_PATH: app/turbox-release.p12
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/turbox-android/app/turbox-release.p12
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          trap 'rm -f app/turbox-release.p12' EXIT
           gradle assembleRelease
-          rm -f app/turbox-release.p12
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
