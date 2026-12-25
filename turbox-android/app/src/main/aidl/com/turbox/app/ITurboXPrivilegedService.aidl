@@ -1,7 +1,7 @@
 package com.turbox.app;
 
 interface ITurboXPrivilegedService {
-    void destroy() = 16777114;
+    void destroy();
     int getUid();
     String runReadOnlyShell(String command);
     String getForegroundPackage();
