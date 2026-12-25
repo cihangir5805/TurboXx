@@ -19,7 +19,7 @@ class TelemetryParserTest {
         val rows = buildString {
             appendLine("---PROFILEDATA---")
             appendLine("Flags,IntendedVsync,Vsync,OldestInputEvent,NewestInputEvent,HandleInputStart,AnimationStart,PerformTraversalsStart,DrawStart,SyncQueued,SyncStart,IssueDrawCommandsStart,SwapBuffers,FrameCompleted")
-            for (i in 0 until 15) {
+            for (i in 0 until 20) {
                 val intended = baseNs + i * stepNs
                 val completed = intended + 8_000_000L
                 appendLine("0,$intended,$intended,0,0,0,0,0,0,0,0,0,0,$completed")
@@ -27,7 +27,7 @@ class TelemetryParserTest {
             appendLine("---PROFILEDATA---")
         }
 
-        val nowNs = baseNs + 15 * stepNs
+        val nowNs = baseNs + 20 * stepNs
         val result = FrameStatsParser.parseGfxInfoFrameStats(rows, "com.example.game", nowNs)
         assertTrue(result is RealFpsResult.Measured)
         val measured = result as RealFpsResult.Measured
@@ -61,13 +61,13 @@ class TelemetryParserTest {
         val baseNs = 500_000_000_000L
         val dump = buildString {
             appendLine(refreshPeriodNs)
-            for (i in 0 until 20) {
+            for (i in 0 until 25) {
                 val t = baseNs + i * refreshPeriodNs
                 appendLine("$t\t$t\t$t")
             }
         }
 
-        val result = FrameStatsParser.parseSurfaceFlingerLatency(dump, "com.example.vulkan", baseNs + 21 * refreshPeriodNs)
+        val result = FrameStatsParser.parseSurfaceFlingerLatency(dump, "com.example.vulkan", baseNs + 26 * refreshPeriodNs)
         assertTrue(result is RealFpsResult.Measured)
         val measured = result as RealFpsResult.Measured
         assertEquals(90.0, measured.fps, 1.5)
