@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Neon Arena | GameBox</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#080d18;color:#f4f7ff;font-family:system-ui,Arial;display:grid;place-items:center;padding:16px}
+main{width:min(760px,100%)}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}h1{margin:0;font-size:25px}.stats{color:#9feee8;font-weight:700}canvas{display:block;width:100%;height:auto;background:#080f20;border:1px solid #4d69a8;border-radius:16px;touch-action:none;box-shadow:0 16px 50px #0008}
+.controls{display:flex;gap:10px;justify-content:center;margin:12px 0}.controls button, .actions a{border:1px solid #ffffff22;background:#17243a;color:#fff;border-radius:10px;padding:12px 18px;font-weight:700;text-decoration:none;cursor:pointer}.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}.hint{text-align:center;color:#9eabc2;font-size:13px;line-height:1.5}
+</style></head><body><main>
+<div class="top"><h1>✦ Neon Arena</h1><div class="stats">Skor: <span id="score">0</span> · Rekor: <span id="best">0</span></div></div>
+<canvas id="game" width="720" height="440"></canvas>
+<div class="controls"><button id="left">◀</button><button id="start">Başlat / Yeniden başlat</button><button id="right">▶</button></div>
+<p class="hint">Ok tuşları veya A/D ile gemini hareket ettir. Mobilde ekrana dokunup sürükle ya da ◀ ▶ tuşlarını kullan. Kırmızı meteorlerden kaç, yıldızları topla!</p>
+<div class="actions"><a href="index.html">← GameBox ana sayfa</a></div>
+</main>
+<script>
+const c=document.getElementById('game'),g=c.getContext('2d'),scoreEl=document.getElementById('score'),bestEl=document.getElementById('best');
+let player,rocks,stars,score,alive,started,last=0,spawn=0,keys={},hold=0,best=0;
+try{best=Number(localStorage.getItem('gb-neon-best')||0)}catch(e){}bestEl.textContent=best;
+function init(){player={x:360,y:390,r:13};rocks=[];stars=[];score=0;alive=true;started=true;spawn=0;scoreEl.textContent='0';last=0;requestAnimationFrame(loop)}
+function circle(x,y,r,color){g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
+function draw(){g.clearRect(0,0,720,440);g.fillStyle='#080f20';g.fillRect(0,0,720,440);
+for(let i=0;i<65;i++){let x=(i*127+37)%720,y=(i*71+Math.floor(score*2))%440;circle(x,y,1,'#ffffff55')}
+g.strokeStyle='#27385e';g.strokeRect(12,12,696,416);
+for(const r of rocks){circle(r.x,r.y,r.r,'#f05268');circle(r.x-r.r*.25,r.y-r.r*.25,Math.max(2,r.r*.2),'#ff9aa8')}
+for(const s of stars){g.save();g.translate(s.x,s.y);g.fillStyle='#ffd66b';g.beginPath();for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,rr=i%2?5:11;g.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}g.closePath();g.fill();g.restore()}
+if(player){g.fillStyle='#55e2dc';g.beginPath();g.moveTo(player.x,player.y-17);g.lineTo(player.x-14,player.y+14);g.lineTo(player.x,player.y+8);g.lineTo(player.x+14,player.y+14);g.closePath();g.fill();circle(player.x,player.y+4,4,'#e8ffff')}
+if(!started||!alive){g.fillStyle='#050916bb';g.fillRect(0,0,720,440);g.textAlign='center';g.fillStyle='#fff';g.font='bold 32px system-ui';g.fillText(alive?'NEON ARENA':'OYUN BİTTİ',360,195);g.font='18px system-ui';g.fillStyle='#b9c8e8';g.fillText(alive?'Başlat düğmesine bas':'Skorun: '+score+' · Tekrar dene',360,232);g.textAlign='left'}}
+function end(){alive=false;if(score>best){best=score;bestEl.textContent=best;try{localStorage.setItem('gb-neon-best',best)}catch(e){}}draw()}
+function loop(t){if(!started)return;let dt=Math.min((t-(last||t))/16.67,2);last=t;if(alive){
+let dir=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);if(hold)dir=hold;player.x=Math.max(28,Math.min(692,player.x+dir*5.4*dt));
+spawn+=dt;if(spawn>26){spawn=0;rocks.push({x:28+Math.random()*664,y:-25,r:12+Math.random()*13,v:2+Math.random()*1.9+score*.012})}
+if(Math.random()<.012*dt)stars.push({x:25+Math.random()*670,y:-12,r:8,v:2.5});
+rocks.forEach(r=>r.y+=r.v*dt);stars.forEach(s=>s.y+=s.v*dt);rocks=rocks.filter(r=>r.y<470);stars=stars.filter(s=>s.y<460);
+for(const r of rocks)if(Math.hypot(r.x-player.x,r.y-player.y)<r.r+10){end();break}
+for(let i=stars.length-1;i>=0;i--)if(Math.hypot(stars[i].x-player.x,stars[i].y-player.y)<22){stars.splice(i,1);score+=10;scoreEl.textContent=score}
+}draw();if(started&&alive)requestAnimationFrame(loop)}
+document.getElementById('start').onclick=init;
+document.addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
+document.addEventListener('keyup',e=>keys[e.key]=false);
+function holdBtn(id,d){let b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();hold=d});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>hold=0))}
+holdBtn('left',-1);holdBtn('right',1);
+c.addEventListener('pointermove',e=>{if(e.buttons&&alive&&started){let r=c.getBoundingClientRect();player.x=Math.max(28,Math.min(692,(e.clientX-r.left)*720/r.width))}});
+draw();
+</script></body></html>
