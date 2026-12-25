@@ -44,9 +44,9 @@ import rikka.shizuku.Shizuku
 import java.io.File
 import java.util.Locale
 
-private val Bg = Color(0xFF080D18)
-private val Panel = Color(0xFF141F32)
-private val Cyan = Color(0xFF43E2D3)
+private val Bg = Color(0xFF05040A)
+private val Panel = Color(0xFF15101F)
+private val Cyan = Color(0xFF20D9F5)
 private val Muted = Color(0xFF9BA9C0)
 private const val SHIZUKU_REQUEST_CODE = 7102
 
@@ -136,89 +136,187 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun TurboXApp(activity: Activity, shizukuStatus: String, shizukuUid: Int?, onShizukuRequest: () -> Unit, onOverlayStart: () -> Unit) {
-    var before by remember { mutableStateOf("") }
-    var after by remember { mutableStateOf("") }
+    var tab by remember { mutableIntStateOf(0) }
     val power = activity.getSystemService(Context.POWER_SERVICE) as PowerManager
-    val sustainedSupported = remember { Build.VERSION.SDK_INT >= 24 && power.isSustainedPerformanceModeSupported }
+    val supported = remember { Build.VERSION.SDK_INT >= 24 && power.isSustainedPerformanceModeSupported }
     var sustained by remember { mutableStateOf(false) }
     var telemetry by remember { mutableStateOf(readFrequencyTelemetry()) }
-    val memory = remember { readMemory(activity) }
-    val batteryTemp = remember { readBatteryTemperature(activity) }
-    val thermal = remember { readThermalStatus(activity) }
-    val refresh = remember { activity.windowManager.defaultDisplay.refreshRate.toInt().toString() }
-    val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL.ifBlank { "Bilinmiyor" } else "Android tarafından sunulmuyor"
-
+    var memory by remember { mutableStateOf(readMemory(activity)) }
+    var battery by remember { mutableStateOf(readBatteryTemperature(activity)) }
+    var thermal by remember { mutableStateOf(readThermalStatus(activity)) }
+    var hz by remember { mutableIntStateOf(activity.windowManager.defaultDisplay.refreshRate.toInt()) }
+    val apps = remember {
+        @Suppress("DEPRECATION")
+        activity.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .filter { it.activityInfo.packageName != activity.packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(activity.packageManager).toString().lowercase(Locale.getDefault()) }
+    }
+    val prefs = remember { activity.getSharedPreferences("turbox_games", Context.MODE_PRIVATE) }
+    var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
     LaunchedEffect(Unit) {
         while (true) {
-            telemetry = readFrequencyTelemetry()
+            telemetry = readFrequencyTelemetry(); memory = readMemory(activity)
+            battery = readBatteryTemperature(activity); thermal = readThermalStatus(activity)
+            hz = activity.windowManager.defaultDisplay.refreshRate.toInt()
             delay(3000)
         }
     }
-
-    MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Bg, surface = Panel, onPrimary = Bg)) {
-        Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("TURBOX", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-            Text("Oyun performans merkezi", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-            Text("Önce ölç. Sonra güvenli ayarları dene.", color = Muted)
-            InfoCard("Cihaz durumu") {
-                InfoLine("Android", Build.VERSION.RELEASE)
-                InfoLine("İşlemci modeli", soc)
-                InfoLine("Bellek boşta", memory)
-                InfoLine("Pil sıcaklığı", batteryTemp)
-                InfoLine("Termal durum", thermal)
-                InfoLine("Ekran yenileme", "$refresh Hz")
-            }
-            InfoCard("Sürdürülebilir performans") {
-                Text(if (sustainedSupported) "Cihaz bu Android performans isteğini destekliyor." else "Bu cihaz Android sürekli performans isteğini desteklemiyor.", color = Muted, fontSize = 13.sp)
+    val purple = Color(0xFFB026FF); val red = Color(0xFFFF3158)
+    val cyan = Color(0xFF20D9F5); val green = Color(0xFF35E58A)
+    val muted = Color(0xFFAAA6C3); val bg = Color(0xFF05040A)
+    MaterialTheme(colorScheme = darkColorScheme(primary = purple, secondary = red, background = bg, surface = Color(0xFF15101F))) {
+        Column(Modifier.fillMaxSize().background(bg)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (sustained) "Mod açık" else "Mod kapalı", color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Switch(
-                        checked = sustained,
-                        enabled = sustainedSupported,
-                        onCheckedChange = { enabled ->
-                            try {
-                                activity.window.setSustainedPerformanceMode(enabled)
-                                sustained = enabled
-                            } catch (_: Exception) {
-                                sustained = false
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("T", color = purple, fontSize = 35.sp, fontWeight = FontWeight.Black)
+                            Text("urbo", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
+                            Text("X", color = red, fontSize = 35.sp, fontWeight = FontWeight.Black)
+                        }
+                        Text("ANDROID GAMING CENTER · 0.6.1", color = cyan, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(Build.MODEL.ifBlank { "Android cihaz" }, color = Color.White, fontSize = 12.sp)
+                        Text("Android " + Build.VERSION.RELEASE + " · API " + Build.VERSION.SDK_INT, color = muted, fontSize = 10.sp)
+                    }
+                }
+                when (tab) {
+                    0 -> {
+                        NeonCard(purple, red) {
+                            Text("PERFORMANS MERKEZİ", color = cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            Text("Oyun deneyimini\nkontrol et.", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column { Text("GERÇEK OYUN FPS", color = muted, fontSize = 10.sp); Text("—", color = purple, fontSize = 52.sp, fontWeight = FontWeight.Black); Text("Sistem erişimi yoksa boş kalır", color = muted, fontSize = 9.sp) }
+                                Column(horizontalAlignment = Alignment.End) { Text("EKRAN", color = muted, fontSize = 10.sp); Text(hz.toString() + " Hz", color = cyan, fontSize = 25.sp, fontWeight = FontWeight.Bold); Text("Hz, FPS değildir", color = muted, fontSize = 9.sp) }
+                            }
+                            Button(onClick = {
+                                if (supported) { val next = !sustained; try { activity.window.setSustainedPerformanceMode(next); sustained = next } catch (_: Exception) { sustained = false } }
+                            }, enabled = supported, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = purple)) {
+                                Text(if (sustained) "OYUN MODU AKTİF · KAPAT" else "OYUN MODUNU ETKİNLEŞTİR", fontWeight = FontWeight.Bold)
+                            }
+                            Text(if (supported) "Android sürdürülebilir performans isteği; FPS artışı garanti edilmez." else "Bu cihaz bu performans isteğini desteklemiyor.", color = muted, fontSize = 10.sp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { MetricCard("CPU", telemetry.cpu, purple, Modifier.weight(1f)); MetricCard("GPU", telemetry.gpu, red, Modifier.weight(1f)) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { MetricCard("RAM", memory, cyan, Modifier.weight(1f)); MetricCard("PİL SICAKLIĞI", battery, red, Modifier.weight(1f)) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { MetricCard("TERMAL", thermal, green, Modifier.weight(1f)); MetricCard("YENİLEME", hz.toString() + " Hz", cyan, Modifier.weight(1f)) }
+                        NeonCard(red, purple) {
+                            Text("OYUN KÜTÜPHANESİ", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text(apps.size.toString() + " başlatılabilir uygulama bulundu.", color = muted, fontSize = 12.sp)
+                            Button(onClick = { tab = 1 }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = red)) { Text("OYUNLARIMA GİT") }
+                        }
+                        AdSlot()
+                    }
+                    1 -> {
+                        Text("OYUN KÜTÜPHANESİ", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Başlatılabilir uygulamaları aç, yıldızla favorilerine ekle.", color = muted, fontSize = 12.sp)
+                        apps.forEach { app ->
+                            val pkg = app.activityInfo.packageName
+                            NeonCard(purple, red) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(app.loadLabel(activity.packageManager).toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(pkg, color = muted, fontSize = 9.sp)
+                                    }
+                                    TextButton(onClick = {
+                                        val next = favorites.toMutableSet()
+                                        if (!next.add(pkg)) next.remove(pkg)
+                                        favorites = next; prefs.edit().putStringSet("favorites", next).apply()
+                                    }) { Text(if (pkg in favorites) "★" else "☆", color = Color(0xFFFFC857), fontSize = 22.sp) }
+                                    Button(onClick = { try { activity.startActivity(Intent().setClassName(pkg, app.activityInfo.name)) } catch (_: Exception) {} }) { Text("AÇ") }
+                                }
                             }
                         }
-                    )
+                        AdSlot()
+                    }
+                    2 -> {
+                        Text("RAM YÖNETİMİ", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                        NeonCard(cyan, purple) {
+                            Text("KULLANILABİLİR BELLEK", color = cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(memory, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text("Android belleği otomatik yönetir. Uygulamaları zorla kapatmak her zaman performansı artırmaz.", color = muted, fontSize = 12.sp)
+                            OutlinedButton(onClick = { memory = readMemory(activity) }, modifier = Modifier.fillMaxWidth()) { Text("YENİLE") }
+                        }
+                        AdSlot()
+                    }
+                    3 -> {
+                        Text("CANLI İZLEME", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                        MetricCard("CPU FREKANSI", telemetry.cpu, purple, Modifier.fillMaxWidth())
+                        MetricCard("GPU FREKANSI", telemetry.gpu, red, Modifier.fillMaxWidth())
+                        MetricCard("PİL SICAKLIĞI", battery, red, Modifier.fillMaxWidth())
+                        MetricCard("ANDROID TERMAL", thermal, green, Modifier.fillMaxWidth())
+                        MetricCard("EKRAN YENİLEME", hz.toString() + " Hz", cyan, Modifier.fillMaxWidth())
+                        NeonCard(purple, red) {
+                            Text("YÜZEN GÖSTERGE", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Gerçek FPS yalnızca sistem sağlarsa gösterilir; ekran Hz ayrı tutulur.", color = muted, fontSize = 12.sp)
+                            Button(onClick = onOverlayStart, modifier = Modifier.fillMaxWidth()) { Text("GÖSTERGEYİ BAŞLAT") }
+                        }
+                        AdSlot()
+                    }
+                    else -> {
+                        Text("AYARLAR", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                        NeonCard(purple, red) {
+                            Text("SÜRDÜRÜLEBİLİR PERFORMANS", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(if (supported) "Cihaz destekliyor." else "Cihaz desteklemiyor.", color = muted, fontSize = 12.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (sustained) "Açık" else "Kapalı", color = Color.White)
+                                Switch(checked = sustained, enabled = supported, onCheckedChange = { enabled -> try { activity.window.setSustainedPerformanceMode(enabled); sustained = enabled } catch (_: Exception) { sustained = false } })
+                            }
+                        }
+                        NeonCard(cyan, purple) {
+                            Text("SHIZUKU / ROOT", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(shizukuStatus, color = cyan, fontSize = 13.sp)
+                            Text("UID: " + (shizukuUid?.toString() ?: "—"), color = muted, fontSize = 11.sp)
+                            Button(onClick = onShizukuRequest, modifier = Modifier.fillMaxWidth()) { Text("SHIZUKU İZNİNİ KONTROL ET") }
+                        }
+                        NeonCard(red, purple) {
+                            Text("YÜZEN GÖSTERGE İZNİ", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("Diğer uygulamaların üzerinde gösterme izni gerekir.", color = muted, fontSize = 12.sp)
+                            Button(onClick = onOverlayStart, modifier = Modifier.fillMaxWidth()) { Text("İZİNİ KONTROL ET") }
+                        }
+                        AdSlot()
+                        Text("TurboX 0.6.1 · Android 8.0+ · API 35 hedefi", color = muted, fontSize = 10.sp)
+                    }
                 }
-                Text("Bu mod daha yüksek tepe FPS garantisi vermez; uzun süreli performansın daha tutarlı olmasını hedefler.", color = Muted, fontSize = 12.sp)
             }
-            InfoCard("Shizuku / Root bağlantısı") {
-                InfoLine("Bağlantı", shizukuStatus)
-                InfoLine("Yetki kimliği", shizukuUid?.toString() ?: "—")
-                Button(onClick = onShizukuRequest, modifier = Modifier.fillMaxWidth()) { Text("Shizuku iznini kontrol et / iste") }
-                Text("UID 0 root, UID 2000 ADB anlamına gelir. Bu sürüm bağlantı ve izin durumunu doğrular; ayrıcalıklı ayar komutu çalıştırmaz.", color = Muted, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().background(Color(0xFF100B19)).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                listOf("⌂" to "Ana Sayfa", "🎮" to "Oyunlar", "▦" to "RAM", "▥" to "İzleme", "⚙" to "Ayarlar").forEachIndexed { i, item ->
+                    Column(Modifier.weight(1f).clickable { tab = i }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(item.first, color = if (tab == i) purple else muted, fontSize = 21.sp)
+                        Text(item.second, color = if (tab == i) Color.White else muted, fontSize = 9.sp, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
             }
-            InfoCard("Canlı oyun göstergesi") {
-                Text("Küçük pencere diğer uygulamaların üzerinde kalır. Tek dokunuşla kapatabilirsin.", color = Muted, fontSize = 13.sp)
-                Button(onClick = onOverlayStart, modifier = Modifier.fillMaxWidth()) { Text("Yüzen göstergeyi başlat") }
-                Text("Not: Pencere ekranın yenileme hızını canlı gösterir. Gerçek oyun FPS bilgisi Android tarafından açılmıyorsa FPS alanı — görünür; yenileme hızı FPS diye sunulmaz.", color = Muted, fontSize = 12.sp)
-            }
-            InfoCard("CPU / GPU telemetrisi") {
-                InfoLine("CPU frekansı", telemetry.cpu)
-                InfoLine("GPU frekansı", telemetry.gpu)
-                Text("Yalnızca cihazın uygulamaya okunabilir olarak sunduğu bilgiler gösterilir. Okunamayan değerler tahmin edilmez.", color = Muted, fontSize = 12.sp)
-            }
-            InfoCard("FPS karşılaştırması") {
-                Text("Aynı oyun, aynı grafik ayarı ve benzer sıcaklıkta ölçtüğün değerleri gir.", color = Muted, fontSize = 13.sp)
-                OutlinedTextField(value = before, onValueChange = { before = it.filter(Char::isDigit).take(3) }, label = { Text("Önceki FPS") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = after, onValueChange = { after = it.filter(Char::isDigit).take(3) }, label = { Text("Sonraki FPS") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                val delta = (after.toIntOrNull() ?: 0) - (before.toIntOrNull() ?: 0)
-                if (before.isNotBlank() && after.isNotBlank()) Text("Fark: ${if (delta > 0) "+" else ""}$delta FPS", color = if (delta > 0) Cyan else Color.White, fontWeight = FontWeight.Bold)
-                Text("Bu manuel testtir. Android, başka bir oyunun gerçek FPS bilgisini her cihazda üçüncü taraf uygulamalara açmaz; bu nedenle sahte otomatik FPS değeri göstermiyoruz.", color = Muted, fontSize = 12.sp)
-            }
-            InfoCard("Güvenlik") {
-                Text("TurboX frekans sınırlarını zorlamaz ve termal korumayı kapatmaz. CPU/GPU ayarı yalnızca üreticinin güvenli, belgelenmiş arayüzü doğrulanırsa eklenebilir.", color = Muted, fontSize = 13.sp)
-            }
-            Text("TurboX 0.5.1 · Android 8.0+", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }
 
+@Composable
+private fun NeonCard(first: Color, second: Color, content: @Composable ColumnScope.() -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(first, second)), RoundedCornerShape(22.dp)),
+        shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF100C18))) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+@Composable
+private fun MetricCard(title: String, value: String, accent: Color, modifier: Modifier = Modifier) {
+    Card(modifier = modifier.border(1.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF100D18))) {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(title, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(value, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+@Composable
+private fun AdSlot() {
+    NeonCard(Color(0xFFFF3158), Color(0xFFB026FF)) {
+        Text("REKLAM ALANI", color = Color(0xFFFF8298), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        Text("Sponsorlu içerik burada gösterilecek", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text("Şimdilik yer tutucu; canlı reklam ağı bağlı değil.", color = Color(0xFFAAA6C3), fontSize = 10.sp)
+    }
+}
 /** Lightweight overlay: refresh rate is shown separately, never mislabeled as game FPS. */
 class FpsOverlayService : Service() {
     private val handler = Handler(Looper.getMainLooper())

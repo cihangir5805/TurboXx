@@ -1,20 +1,25 @@
 # TurboX
+Native Android gaming utility built with Kotlin and Jetpack Compose.
 
-TurboX is a native Android performance helper built with Kotlin and Jetpack Compose.
-
-## Version 0.5.1
-- Device, memory, battery temperature, thermal and display refresh-rate information
-- Shizuku connection and permission status, distinguishing ADB UID from root UID
-- Android sustained-performance request when supported by the device
-- Best-effort read-only CPU/GPU frequency telemetry
-- Manual FPS comparison; no fabricated in-game FPS values
-- User-started floating overlay showing display refresh rate separately from unavailable game FPS
+## Version 0.6.1
+- Neon black dashboard with purple and red accents
+- Five tabs: Home, Games, RAM, Monitoring and Settings
+- Launchable-app library with locally saved favourites
+- Live best-effort CPU/GPU, memory, battery, thermal and display telemetry
+- Android sustained-performance request when supported
+- Shizuku status and user-started floating overlay
+- Reserved ad placement; no live ad network is active
 
 ## Compatibility
-Minimum Android 8.0 (API 26), target SDK 35. Device-specific features are detected and unavailable readings are shown as unavailable.
+Minimum Android 8.0 (API 26), target SDK 35, Java/Kotlin 17.
 
-## Safety and limitations
-TurboX does not write arbitrary kernel values, disable thermal protections, or promise FPS gains. Android does not expose a universal third-party game FPS API. Shizuku currently checks connection and permission state; it does not execute privileged tuning commands.
+## Limitations
+- FPS remains unavailable unless Android exposes real game frame statistics; display Hz is separate.
+- CPU/GPU readings are read-only and may be unavailable on some devices.
+- Games tab lists launchable apps; it does not falsely classify every app as a game.
+- RAM remains under Android's memory manager; no arbitrary force-stop behavior.
+- Sustained performance mode does not guarantee higher FPS.
+- Ad placement is a placeholder; no ad SDK or publisher ID is included.
 
 ## Build
-Open the repository root in Android Studio with Android SDK 35 installed. GitHub Actions builds a debug APK artifact on pushes to the Android app and workflow files.
+Open in Android Studio with Android SDK 35, or use GitHub Actions.
