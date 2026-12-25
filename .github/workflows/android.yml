@@ -38,7 +38,7 @@ jobs:
               sys.exit("ANDROID_KEYSTORE_BASE64 secret is empty.")
           if value.startswith("data:") and "," in value:
               value = value.split(",", 1)[1]
-          value = re.sub(r"\\s+", "", value).replace("-", "+").replace("_", "/")
+          value = re.sub(r"\s+", "", value).replace("-", "+").replace("_", "/")
           value += "=" * ((4 - len(value) % 4) % 4)
           try:
               decoded = base64.b64decode(value, validate=True)
@@ -63,5 +63,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: TurboX-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: turbox-android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
