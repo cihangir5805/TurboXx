@@ -72,6 +72,41 @@ fun HomeScreen(
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Reserved banner placement. Live AdMob serving is not configured here.
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = TurboColors.Surface),
+                border = BorderStroke(1.dp, TurboColors.BorderSubtle)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "REKLAM ALANI",
+                            color = TurboColors.TextMuted,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
+                        Text(
+                            text = "Banner yerleşimi · AdMob henüz bağlı değil",
+                            color = TurboColors.TextDim,
+                            fontSize = 11.sp
+                        )
+                    }
+                    NeonTag("BANNER", TurboColors.NeonPurpleBright)
+                }
+            }
+        }
+
         // Brand Header with TurboX Logo, Version, and Device Identity
         item {
             Box(
